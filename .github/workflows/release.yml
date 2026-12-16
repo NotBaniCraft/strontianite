@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
+  build-x64:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,12 +19,64 @@ jobs:
         with:
           flutter-version: '3.44.8'
           channel: 'stable'
-      - run: sudo apt update && sudo apt install libgtk-3-dev libflatpak-dev libappstream-dev -y
+      - run: sudo apt update && sudo apt install -y libgtk-3-dev libflatpak-dev libappstream-dev
       - run: flutter pub get
-      - run: flutter build apk --release
       - run: flutter config --enable-linux-desktop
       - run: flutter build linux --release
       - run: tar -czf strontianite-linux-x64.tar.gz -C build/linux/x64/release bundle
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-x64
+          path: strontianite-linux-x64.tar.gz
+
+  build-arm:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.8'
+          channel: 'stable'
+      - run: sudo apt update && sudo apt install -y libgtk-3-dev libflatpak-dev libappstream-dev
+      - run: flutter pub get
+      - run: flutter config --enable-linux-desktop
+      - run: flutter build linux --release
+      - run: tar -czf strontianite-linux-arm64.tar.gz -C build/linux/arm64/release bundle
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-arm64
+          path: strontianite-linux-arm64.tar.gz
+
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '25'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.8'
+          channel: 'stable'
+      - run: flutter pub get
+      - run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+
+  publish:
+    needs: [build-x64, build-arm, build-android]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
       - name: Parse version
         id: version_parser
         run: |
@@ -33,7 +85,6 @@ jobs:
           echo "clean=$CLEAN_VERSION" >> $GITHUB_OUTPUT
       - name: Upload builds to release
         uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/')
         with:
           name: "Version ${{ steps.version_parser.outputs.clean }}${{ startsWith(github.ref_name, 'v0.') && ' Beta' || '' }}"
           draft: false
@@ -41,7 +92,8 @@ jobs:
           prerelease: ${{ startsWith(github.ref_name, 'v0.') }}
           generate_release_notes: true
           files: |
-            build/app/outputs/flutter-apk/app-release.apk
-            strontianite-linux-x64.tar.gz
+            release-assets/app-release.apk
+            release-assets/strontianite-linux-x64.tar.gz
+            release-assets/strontianite-linux-arm64.tar.gz
           body: >
             # Strontianite Version ${{ steps.version_parser.outputs.clean }}${{ startsWith(github.ref_name, 'v0.') && ' Beta' || '' }}
