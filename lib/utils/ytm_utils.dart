@@ -27,8 +27,10 @@ class YtmUtils {
   static String? _thumbnail;
   static String? _related;
   static bool _listening = false;
-  static ValueNotifier<PlayModel>? _callback;
-  static late Function(bool isLoading) _onLoaded;
+  static final ValueNotifier<PlayModel> nowPlaying = ValueNotifier(
+    PlayModel(title: 'Not playing', artist: 'Unknown artist', thumbnail: null),
+  );
+  static final ValueNotifier<bool> isLoading = ValueNotifier(false);
   static final List<String> _history = [];
   static int _index = -1;
   static final _lyricsClient = LyricsHttpClient();
@@ -47,24 +49,24 @@ class YtmUtils {
     return _lastSuggestions;
   }
 
+  static Future<bool> playFromSearch(String query) async {
+    final results = await search(query);
+    if (results.isEmpty) return false;
+    return play(results.first.id.toString());
+  }
+
   static Future<List<Video>> search(String query) async {
     final results = await _ytm.music.searchSongs(query);
     return results;
   }
 
   static Future<bool> play(
-    String id,
-    ValueNotifier<PlayModel> playCallback,
-    Function(bool isLoading) onLoaded, {
+    String id, {
     bool addToHistory = true,
     bool isPlayingRelated = false,
   }) async {
     _related = null;
-    _callback = playCallback;
-    _onLoaded = onLoaded;
     _ensureListener();
-
-    onLoaded(true);
 
     if (!isPlayingRelated) {
       _upNext = [];
@@ -91,6 +93,8 @@ class YtmUtils {
       late String artUri;
       late int length;
       final Stream? audioStream;
+
+      isLoading.value = true;
 
       if (preload == null) {
         title = await yt.title;
@@ -131,18 +135,18 @@ class YtmUtils {
       );
       player.play();
 
+      nowPlaying.value = PlayModel(
+        title: title,
+        artist: artist,
+        thumbnail: artUri,
+      );
+
       audioHandler.updateMetadata(
         title: title,
         artist: artist,
         album: 'Unknown album',
         artUri: artUri,
         duration: Duration(seconds: length),
-      );
-
-      playCallback.value = PlayModel(
-        title: title,
-        artist: artist,
-        thumbnail: artUri,
       );
 
       if (addToHistory) {
@@ -163,7 +167,7 @@ class YtmUtils {
       debugPrint(e.toString());
       return false;
     } finally {
-      onLoaded(false);
+      isLoading.value = false;
     }
   }
 
@@ -228,19 +232,19 @@ class YtmUtils {
     }
   }
 
-  static Future<void> playRelated(ValueNotifier<PlayModel> callback) async {
+  static Future<void> playRelated() async {
     if (_related == null) {
       debugPrint('Related is null');
       return;
     }
-    await play(_related!, callback, _onLoaded, isPlayingRelated: true);
+    await play(_related!, isPlayingRelated: true);
   }
 
   static void _ensureListener() {
     if (_listening) return;
     _listening = true;
     audioHandler.getPlayer().processingStateStream.listen((state) {
-      if (state == ProcessingState.completed && _callback != null) {
+      if (state == ProcessingState.completed) {
         next();
       }
     });
@@ -306,29 +310,22 @@ class YtmUtils {
   }
 
   static Future<void> previous() async {
-    if (_index <= 0 || _callback == null) return;
+    if (_index <= 0) return;
     final target = _index - 1;
-    final ok = await play(
-      _history[target],
-      _callback!,
-      _onLoaded,
-      addToHistory: false,
-    );
-    if (ok) _index = target;
+    if (await play(_history[target], addToHistory: false)) _index = target;
   }
 
   static Future<void> next() async {
-    if (_callback == null) return;
     if (_index < _history.length - 1) {
       final target = _index + 1;
-      final ok = await play(_history[target], _callback!, _onLoaded);
-      if (ok) _index = target;
+      if (await play(_history[target], addToHistory: false)) _index = target;
       return;
     }
-    await playRelated(_callback!);
+    await playRelated();
   }
 
   static Future<LyricsModel?> fetchLyrics() async {
+    if (_id.isEmpty) return null;
     debugPrint('Fetching lyrics for: $_id');
     final uri = Uri.parse('https://api-lyrics.simpmusic.org/v1/$_id');
     final response = await _lyricsClient.get(uri);

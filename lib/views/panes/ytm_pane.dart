@@ -18,15 +18,7 @@ class YtmPane extends StatefulWidget {
 class _YtmPaneState extends State<YtmPane> with AutomaticKeepAliveClientMixin {
   List<Video> _content = List.empty();
   final _controller = SearchController();
-  final ValueNotifier<PlayModel> _playTrigger = ValueNotifier(
-    PlayModel(
-      title: YtmUtils.getTitle(),
-      artist: YtmUtils.getArtist(),
-      thumbnail: YtmUtils.getThumbnail(),
-    ),
-  );
   late NowPlaying _nowPlaying;
-  final ValueNotifier<bool> _loadTrigger = ValueNotifier(false);
   bool _isResultsLoading = false;
   final _scrollController = ScrollController();
 
@@ -34,8 +26,8 @@ class _YtmPaneState extends State<YtmPane> with AutomaticKeepAliveClientMixin {
   void initState() {
     super.initState();
     _nowPlaying = NowPlaying(
-      playTrigger: _playTrigger,
-      loadTrigger: _loadTrigger,
+      playTrigger: YtmUtils.nowPlaying,
+      loadTrigger: YtmUtils.isLoading,
     );
   }
 
@@ -142,18 +134,7 @@ class _YtmPaneState extends State<YtmPane> with AutomaticKeepAliveClientMixin {
                                 c?.author ?? 'Author 1, Author 2 & Author 3',
                               ),
                               onTap: () {
-                                if (c == null) return;
-                                YtmUtils.play(
-                                  c.id.toString(),
-                                  _nowPlaying.playTrigger,
-                                  (isLoading) {
-                                    if (mounted) {
-                                      setState(() {
-                                        _loadTrigger.value = isLoading;
-                                      });
-                                    }
-                                  },
-                                );
+                                if (c != null) YtmUtils.play(c.id.toString());
                               },
                             ),
                           );
@@ -171,8 +152,6 @@ class _YtmPaneState extends State<YtmPane> with AutomaticKeepAliveClientMixin {
   @override
   void dispose() {
     _controller.dispose();
-    _playTrigger.dispose();
-    _loadTrigger.dispose();
     super.dispose();
   }
 

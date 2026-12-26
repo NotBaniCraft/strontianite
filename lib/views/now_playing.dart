@@ -36,6 +36,7 @@ class _NowPlayingState extends State<NowPlaying> {
   final _lyricsScrollController = ItemScrollController();
   BuildContext? _activeContext;
   double _viewportHeight = 0;
+  int _lyricsRequest = 0;
 
   List<SyncedLyricsModel>? _syncedLyrics;
 
@@ -67,16 +68,8 @@ class _NowPlayingState extends State<NowPlaying> {
       }
     });
 
-    widget.loadTrigger.addListener(() async {
-      if (widget.loadTrigger.value == false) {
-        final model = await YtmUtils.fetchLyrics();
-        _lyricsModel.value = model;
-        _syncedLyrics = (model != null && model.isSynced)
-            ? YtmUtils.parseSyncedLyrics(model)
-            : null;
-        _currentLyricIndex.value = 0;
-      }
-    });
+    widget.loadTrigger.addListener(_onLoadChanged);
+    _onLoadChanged();
   }
 
   @override
@@ -197,6 +190,7 @@ class _NowPlayingState extends State<NowPlaying> {
 
   @override
   void dispose() {
+    widget.loadTrigger.removeListener(_onLoadChanged);
     _updateTimer.cancel();
     super.dispose();
   }
@@ -508,5 +502,20 @@ class _NowPlayingState extends State<NowPlaying> {
         alignment: alignment,
       );
     });
+  }
+
+  Future<void> _onLoadChanged() async {
+    if (widget.loadTrigger.value) return;
+
+    final request = ++_lyricsRequest;
+    final model = await YtmUtils.fetchLyrics();
+
+    if (!mounted || request != _lyricsRequest) return;
+
+    _syncedLyrics = (model != null && model.isSynced)
+        ? YtmUtils.parseSyncedLyrics(model)
+        : null;
+    _currentLyricIndex.value = 0;
+    _lyricsModel.value = model;
   }
 }

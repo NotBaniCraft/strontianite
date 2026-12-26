@@ -90,7 +90,7 @@ class Panel extends StatelessWidget {
               name: 'Settings',
               icon: M3EIcons.settings_rounded,
               exec: () {
-                switchPane(7);
+                switchPane(6);
               },
             ),
           ],

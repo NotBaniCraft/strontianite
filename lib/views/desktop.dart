@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:strontianite/handlers/alarms_handler.dart';
+import 'package:strontianite/handlers/saka_handler.dart';
 import 'package:strontianite/main.dart';
 import 'package:strontianite/providers/alarms_provider.dart';
 import 'package:strontianite/views/alarm_ringing.dart';
@@ -14,6 +15,7 @@ import 'package:strontianite/views/panes/market_pane.dart';
 import 'package:strontianite/views/panes/media_pane.dart';
 import 'package:strontianite/views/panes/settings_pane.dart';
 import 'package:strontianite/views/panes/ytm_pane.dart';
+import 'package:strontianite/views/saka_trigger.dart';
 
 class Desktop extends StatefulWidget {
   const Desktop({super.key});
@@ -34,6 +36,7 @@ class _DesktopState extends State<Desktop> {
     SettingsPane(),
   ];
   late PageController _pageController;
+  bool _sakaOpen = false;
 
   @override
   void initState() {
@@ -48,6 +51,20 @@ class _DesktopState extends State<Desktop> {
         );
       }
     });
+    SakaHandler.connectAndListen(
+      (text) async {
+        if (mounted && !_sakaOpen) {
+          _sakaOpen = true;
+          await Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => SakaTrigger()),
+          );
+          _sakaOpen = false;
+        }
+      },
+      (text) {},
+      (text) {},
+    );
   }
 
   @override
